@@ -346,6 +346,8 @@ tel.addEventListener('input',()=>{ const v=tel.value.replace(/\s/g,''); for(cons
 // --- formulaire et paiement ---
 const m=document.getElementById('buy'), f=document.getElementById('buyF'), err=document.getElementById('fErr'), b=document.getElementById('fB');
 document.querySelectorAll('[data-buy]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); m.classList.add('on'); setTimeout(()=>document.getElementById('fN').focus(),50); }));
+// lien direct vers le paiement (…/formation-pinduoduo/#payer) : ouvre le formulaire tout de suite
+if(location.hash==='#payer'){ m.classList.add('on'); setTimeout(()=>document.getElementById('fN').focus(),300); }
 m.addEventListener('click',e=>{ if(e.target===m||e.target.hasAttribute('data-close')) m.classList.remove('on'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') m.classList.remove('on'); });
 f.addEventListener('submit',async e=>{
