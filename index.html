@@ -394,19 +394,21 @@ async function startCheckout(){
   const d=await r.json(); if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return true; } throw new Error(d.error||'Erreur, réessaie.');
 }
 f.addEventListener('submit',async e=>{
-  e.preventDefault(); err.textContent=''; b.disabled=true; b.textContent='Préparation du paiement…';
+  e.preventDefault(); clearInterval(poll); poll=null; err.textContent=''; b.disabled=true; b.textContent='Préparation du paiement…';
   try{
     if(!direct()){ await startCheckout(); return; }
     const net=curNet(); if(!net){ await startCheckout(); return; }
+    const ph=f.phone.value.replace(/</g,''), pr=document.querySelector('.js-price').textContent;
+    showForm(false); waitMsg('<div class="spin"></div><h4>Patiente quelques secondes…</h4><p>On envoie la demande de paiement de <b>'+pr+'</b> à ton numéro <b>'+ph+'</b>.</p><p><b>📱 Garde ton téléphone en main et vérifie-le :</b> un message va s\'afficher pour valider le paiement avec ton code secret Mobile Money.</p><p class="hint">Ne ferme pas cette page.</p>');
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:sel.value,network:net,otp:otpBox.hidden?'':otpIn.value})});
     const d=await r.json();
     if(d.ok&&d.payment_id){
       if(d.checkout_url){ location.href=d.checkout_url; return; }
-      showForm(false); waitMsg('<div class="spin"></div><h4>Valide le paiement sur ton téléphone</h4><p>Une demande de <b>'+document.querySelector('.js-price').textContent+'</b> vient d\'être envoyée au <b>'+f.phone.value.replace(/</g,'')+'</b>.<br>Tape ton code secret Mobile Money pour confirmer.</p><p class="hint">Rien reçu ? Compose le menu Mobile Money de ton réseau puis « Approbations / paiements en attente ».</p>');
+      waitMsg('<div class="spin"></div><h4>📱 Vérifie ton téléphone et valide le paiement</h4><p>La demande de <b>'+pr+'</b> a été envoyée au <b>'+ph+'</b>. Tape ton code secret Mobile Money pour confirmer.</p><p>Patiente ici : dès que c\'est validé, la formation part dans ton email.</p><p class="hint">Rien reçu après 1 minute ? Compose le menu Mobile Money de ton réseau puis « Paiements en attente / Approbations ».</p>');
       const t0=Date.now(); poll=setInterval(()=>checkStatus(d.payment_id,t0),4000);
     } else if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return; }
-    else { err.textContent=d.error||'Erreur, réessaie.'; if(/otp|code/i.test(d.error||'')&&/^orange_/.test(net)){ otpForce=true; syncOtp(); err.textContent='Ce réseau demande un code de paiement : génère-le sur ton téléphone puis entre-le ci-dessus.'; } }
-  }catch(x){ err.textContent=x.message&&x.message!=='Failed to fetch'?x.message:'Connexion impossible. Réessaie ou écris-nous sur WhatsApp.'; }
+    else { showForm(true); err.textContent=d.error||'Erreur, réessaie.'; if(/otp|code/i.test(d.error||'')&&/^orange_/.test(net)){ otpForce=true; syncOtp(); err.textContent='Ce réseau demande un code de paiement : génère-le sur ton téléphone puis entre-le ci-dessus.'; } }
+  }catch(x){ if(!wBox.hidden&&!poll) showForm(true); err.textContent=x.message&&x.message!=='Failed to fetch'?x.message:'Connexion impossible. Réessaie ou écris-nous sur WhatsApp.'; }
   b.disabled=false; syncOps();
 });
 if(new URLSearchParams(location.search).get('paye')){ document.getElementById('thanks').classList.add('on'); fetch(SCRIPT_URL+'?action=check').catch(()=>{}); setTimeout(()=>fetch(SCRIPT_URL+'?action=check').catch(()=>{}),45000); }
