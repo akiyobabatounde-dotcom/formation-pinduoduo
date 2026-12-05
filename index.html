@@ -144,6 +144,16 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 .box select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #33333d;background:#0E0E14;color:#fff;font:inherit;font-size:1rem}
 .box select:focus{outline:2px solid var(--gold);border-color:transparent}
 .hint{font-size:.78rem;color:var(--mut);margin-top:5px}
+.ops{display:flex;gap:8px;flex-wrap:wrap}
+.ops label{flex:1;min-width:90px;margin:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border:1px solid #33333d;border-radius:12px;background:#0E0E14;cursor:pointer;font-weight:700}
+.ops input{width:auto;margin:0;accent-color:var(--gold)}
+.ops label:has(input:checked){border-color:var(--gold);background:#1d1a10}
+.wait{text-align:center;padding:10px 0}
+.wait .spin{width:46px;height:46px;border:4px solid #33333d;border-top-color:var(--gold);border-radius:50%;margin:8px auto 14px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.wait h4{font-size:1.15rem;margin-bottom:8px}.wait p{margin-bottom:10px}
+.wait .ok{font-size:2.6rem}
+.linkbtn{background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;font-size:.9rem;margin-top:10px}
 .shot img{max-height:560px;object-fit:contain;background:#0E0E14}
 .box{max-height:92vh;overflow:auto}
 .prix-box{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px}
@@ -299,7 +309,7 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
     <button type="button" class="x" aria-label="Fermer" data-close>×</button>
     <h3 id="buyT">Recevoir la formation</h3>
     <div class="prix-box"><span class="price js-price">5 000 F</span><span class="old js-old">10 000 F</span></div>
-    <p>Paiement sécurisé SasPay (Mobile Money : MTN, Moov, Orange, Wave…). La formation est envoyée automatiquement à ton email.</p>
+    <p>Paiement Mobile Money sécurisé (SasPay). Au Bénin, tu paies <b>directement ici</b> : tu valides sur ton téléphone et la formation arrive dans ton email.</p>
     <label for="fN">Nom et prénom</label><input id="fN" name="name" required autocomplete="name" placeholder="Ex : Awa Sossou">
     <label for="fE">Email (pour recevoir la formation)</label><input id="fE" name="email" type="email" required autocomplete="email" placeholder="ton@email.com">
     <label for="fC">Ton pays</label>
@@ -311,10 +321,14 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
       <option value="TD">🇹🇩 Tchad</option><option value="GQ">🇬🇶 Guinée équatoriale</option><option value="CD">🇨🇩 RD Congo</option>
       <option value="GN">🇬🇳 Guinée</option><option value="MG">🇲🇬 Madagascar</option>
     </select>
-    <div class="hint" id="cHint">Détecté automatiquement, il sera déjà sélectionné sur la page de paiement.</div>
-    <label for="fP">Téléphone / WhatsApp</label><input id="fP" name="phone" type="tel" autocomplete="tel" placeholder="+229 ...">
-    <button class="btn" type="submit" id="fB">Continuer vers le paiement →</button>
+    <div class="hint" id="cHint">Détecté automatiquement.</div>
+    <label for="fP">Numéro Mobile Money</label><input id="fP" name="phone" type="tel" autocomplete="tel" placeholder="+229 ..." required>
+    <div id="opsBox"><label>Ton réseau Mobile Money</label>
+      <div class="ops"><label><input type="radio" name="network" value="mtn_bj" checked>MTN</label><label><input type="radio" name="network" value="moov_bj">Moov</label><label><input type="radio" name="network" value="celtiis_bj">Celtiis</label></div>
+      <div class="hint">Une demande de paiement va arriver sur ce numéro : tu tapes ton code secret pour valider.</div></div>
+    <button class="btn" type="submit" id="fB">Payer maintenant →</button>
     <div class="err" id="fErr"></div>
+    <div class="wait" id="wBox" hidden></div>
   </form>
 </div>
 <script>
@@ -350,15 +364,42 @@ document.querySelectorAll('[data-buy]').forEach(a=>a.addEventListener('click',e=
 if(location.hash==='#payer'){ m.classList.add('on'); setTimeout(()=>document.getElementById('fN').focus(),300); }
 m.addEventListener('click',e=>{ if(e.target===m||e.target.hasAttribute('data-close')) m.classList.remove('on'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') m.classList.remove('on'); });
+// --- réseau Mobile Money : paiement direct au Bénin, page SasPay ailleurs ---
+const opsBox=document.getElementById('opsBox'), wBox=document.getElementById('wBox');
+function direct(){ return sel.value==='BJ'; }
+function syncOps(){ opsBox.hidden=!direct(); b.textContent=direct()?'Payer maintenant →':'Continuer vers le paiement →'; }
+sel.addEventListener('change',syncOps); setInterval(()=>{ if(!b.disabled && wBox.hidden) syncOps(); },1500); syncOps();
+function showForm(on){ [...f.children].forEach(c=>{ if(c!==wBox && !c.hasAttribute('data-close')) c.style.display=on?'':'none'; }); wBox.hidden=on; if(on) syncOps(); }
+function waitMsg(html){ wBox.innerHTML=html; }
+let poll=null;
+async function checkStatus(id,t0){
+  try{
+    const r=await fetch(SCRIPT_URL+'?action=status&id='+encodeURIComponent(id)); const d=await r.json();
+    if(d.status==='SUCCESS'){ clearInterval(poll); waitMsg('<div class="ok">✅</div><h4>Paiement reçu, merci !</h4><p>Ta formation vient d\'être envoyée à <b>'+f.email.value.replace(/</g,'')+'</b>.<br>Regarde aussi dans tes spams ou l\'onglet Promotions.</p>'); return; }
+    if(d.status==='FAILED'||d.status==='CANCELLED'){ clearInterval(poll); fail('Le paiement n\'a pas été validé (annulé, solde insuffisant ou code incorrect).'); return; }
+  }catch(x){}
+  if(Date.now()-t0>4*60*1000){ clearInterval(poll); fail('Nous n\'avons pas encore reçu la confirmation. Si tu as bien validé, la formation arrivera par email dans quelques minutes. Sinon, réessaie.'); }
+}
+function fail(msg){ waitMsg('<h4>Paiement non confirmé</h4><p>'+msg+'</p><button type="button" class="btn" id="rtry">Réessayer</button><br><button type="button" class="linkbtn" id="alt">Payer autrement (page SasPay)</button>'); document.getElementById('rtry').onclick=()=>{showForm(true);}; document.getElementById('alt').onclick=()=>startCheckout(); }
+async function startCheckout(){
+  const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:sel.value})});
+  const d=await r.json(); if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return true; } throw new Error(d.error||'Erreur, réessaie.');
+}
 f.addEventListener('submit',async e=>{
   e.preventDefault(); err.textContent=''; b.disabled=true; b.textContent='Préparation du paiement…';
   try{
-    const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:sel.value})});
+    if(!direct()){ await startCheckout(); return; }
+    const net=(f.querySelector('input[name=network]:checked')||{}).value;
+    const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:'BJ',network:net})});
     const d=await r.json();
-    if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return; }
-    err.textContent=d.error||'Erreur, réessaie.';
-  }catch(x){ err.textContent='Connexion impossible. Réessaie ou écris-nous sur WhatsApp.'; }
-  b.disabled=false; b.textContent='Continuer vers le paiement →';
+    if(d.ok&&d.payment_id){
+      if(d.checkout_url){ location.href=d.checkout_url; return; }
+      showForm(false); waitMsg('<div class="spin"></div><h4>Valide le paiement sur ton téléphone</h4><p>Une demande de <b>'+document.querySelector('.js-price').textContent+'</b> vient d\'être envoyée au <b>'+f.phone.value.replace(/</g,'')+'</b>.<br>Tape ton code secret Mobile Money pour confirmer.</p><p class="hint">Rien reçu ? Compose le menu de ton réseau (ex. *880# pour MTN) puis « Approbations / paiements en attente ».</p>');
+      const t0=Date.now(); poll=setInterval(()=>checkStatus(d.payment_id,t0),4000);
+    } else if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return; }
+    else { err.textContent=d.error||'Erreur, réessaie.'; }
+  }catch(x){ err.textContent=x.message&&x.message!=='Failed to fetch'?x.message:'Connexion impossible. Réessaie ou écris-nous sur WhatsApp.'; }
+  b.disabled=false; syncOps();
 });
 if(new URLSearchParams(location.search).get('paye')){ document.getElementById('thanks').classList.add('on'); fetch(SCRIPT_URL+'?action=check').catch(()=>{}); setTimeout(()=>fetch(SCRIPT_URL+'?action=check').catch(()=>{}),45000); }
 </script>
