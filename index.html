@@ -176,7 +176,7 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 </head>
 <body>
 <div class="thanks" id="thanks">✅ Merci pour ton paiement ! Ta formation arrive par email dans quelques minutes (pense à vérifier les spams). Un souci ? WhatsApp +229 01 46 97 25 65</div>
-<div class="promo" id="promo">🔥 Prix de lancement : <span class="js-price">5 000 F</span> au lieu de 10 000 F · jusqu'au 6 décembre, fin dans <b id="cd">--:--:--</b></div>
+<div class="promo" id="promo">🔥 Prix de lancement : <span class="js-price">5 000 F</span> au lieu de 10 000 F · paiement unique, accès à vie</div>
 <header class="top"><div class="wrap">
   <div class="brand"><img src="mono.png" alt="">BLESSMAX DIGITAL</div>
   <a class="btn" href="#" data-buy>Obtenir le guide · <span class="js-price">5 000 F</span></a>
@@ -361,19 +361,10 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBlzEiyYR0tDoOzGsFUhUH913Bvuv8FJ8ODX_6TNEdRmjjsmXkamsuiAp0ETCHXBiDVQ/exec"; // script Google de livraison
 const PRODUCT = "pinduoduo";
-const PROMO_END = new Date("2026-12-06T22:00:00Z"); // fin de la promo : 6/12 à 23 h, heure du Bénin (même date dans le script Google)
 const PRICE_PROMO = "5 000 F", PRICE_NORMAL = "10 000 F";
 // --- prix et compte à rebours ---
-function tick(){
-  const left = PROMO_END - new Date(), promo = left > 0;
-  document.querySelectorAll('.js-price').forEach(e=>e.textContent = promo ? PRICE_PROMO : PRICE_NORMAL);
-  document.querySelectorAll('.js-old').forEach(e=>e.style.display = promo ? '' : 'none');
-  const bar=document.getElementById('promo');
-  if(!promo){ bar.style.display='none'; return; }
-  const d=Math.floor(left/864e5), h=Math.floor(left%864e5/3.6e6), m=Math.floor(left%3.6e6/6e4), s=Math.floor(left%6e4/1e3), p=n=>(n<10?'0':'')+n;
-  document.getElementById('cd').textContent=(d>0?d+'j ':'')+p(h)+'h '+p(m)+'m '+p(s)+'s';
-}
-tick(); setInterval(tick,1000);
+// prix fixe 5 000 F (au lieu de 10 000 F), sans date de fin
+document.querySelectorAll('.js-price').forEach(e=>e.textContent=PRICE_PROMO);
 // --- détection du pays ---
 const CODES={BJ:'+229',BF:'+226',CI:'+225',GW:'+245',ML:'+223',NE:'+227',SN:'+221',TG:'+228',CM:'+237',CG:'+242',GA:'+241',CF:'+236',TD:'+235',GQ:'+240',CD:'+243',GN:'+224',MG:'+261'};
 const TZ={'Africa/Porto-Novo':'BJ','Africa/Ouagadougou':'BF','Africa/Abidjan':'CI','Africa/Bissau':'GW','Africa/Bamako':'ML','Africa/Niamey':'NE','Africa/Dakar':'SN','Africa/Lome':'TG','Africa/Douala':'CM','Africa/Brazzaville':'CG','Africa/Libreville':'GA','Africa/Bangui':'CF','Africa/Ndjamena':'TD','Africa/Malabo':'GQ','Africa/Kinshasa':'CD','Africa/Lubumbashi':'CD','Africa/Conakry':'GN','Indian/Antananarivo':'MG'};
