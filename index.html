@@ -153,6 +153,12 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 @keyframes sp{to{transform:rotate(360deg)}}
 .wait h4{font-size:1.15rem;margin-bottom:8px}.wait p{margin-bottom:10px}
 .wait .ok{font-size:2.6rem}
+.wait .ring{position:relative;width:110px;height:110px;margin:6px auto 12px}
+.wait .ring svg{transform:rotate(-90deg)}.wait .ring circle{fill:none;stroke-width:8}
+.wait .ring .bg{stroke:#33333d}.wait .ring .fg{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.wait .ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem}
+.wait .st{font-size:.9rem;opacity:.85}.wait .late{color:#ffb4a8}
+
 .linkbtn{background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;font-size:.9rem;margin-top:10px}
 .shot img{max-height:560px;object-fit:contain;background:#0E0E14}
 .box{max-height:92vh;overflow:auto}
@@ -377,18 +383,27 @@ function renderOps(){ const c=sel.value; if(shownFor===c) return; shownFor=c; co
 opsList.addEventListener('change',syncOtp);
 function syncOps(){ renderOps(); opsBox.hidden=!direct(); b.textContent=direct()?'Payer maintenant →':'Continuer vers le paiement →'; }
 sel.addEventListener('change',syncOps); setInterval(()=>{ if(!b.disabled && wBox.hidden) syncOps(); },1500); syncOps();
-function showForm(on){ [...f.children].forEach(c=>{ if(c!==wBox && !c.hasAttribute('data-close')) c.style.display=on?'':'none'; }); wBox.hidden=on; if(on) syncOps(); }
+function showForm(on){ if(on&&typeof cdT!=='undefined') clearInterval(cdT); [...f.children].forEach(c=>{ if(c!==wBox && !c.hasAttribute('data-close')) c.style.display=on?'':'none'; }); wBox.hidden=on; if(on) syncOps(); }
 function waitMsg(html){ wBox.innerHTML=html; }
+let cdT=null;
+function startTimer(pr,ph){
+  clearInterval(cdT); const C=2*Math.PI*48, T=60; let left=T;
+  waitMsg('<h4>Vérifie ton opérateur et confirme le paiement</h4><p>Un message de ton opérateur va s\'afficher sur ton téléphone. Valide le paiement de <b>'+pr+'</b> avec ton <b>code secret Mobile Money</b> en moins de 1 minute.</p><div class="ring"><svg width="110" height="110"><circle class="bg" cx="55" cy="55" r="48"/><circle class="fg" id="cdC" cx="55" cy="55" r="48" stroke-dasharray="'+C+'" stroke-dashoffset="0"/></svg><b id="cdN">60</b></div><p class="st" id="wSt">Envoi de la demande au <b>'+ph+'</b>…</p><p class="hint">Ne ferme pas cette page : la formation part dans ton email dès que c\'est validé.</p>');
+  cdT=setInterval(()=>{ left--; const n=document.getElementById('cdN'), c=document.getElementById('cdC'); if(!n){ clearInterval(cdT); return; }
+    n.textContent=Math.max(left,0); c.style.strokeDashoffset=C*(1-Math.max(left,0)/T);
+    if(left<=0){ clearInterval(cdT); const st=document.getElementById('wSt'); if(st) st.outerHTML='<p class="st late">Le temps est écoulé. Si tu as déjà validé, patiente : on vérifie ton paiement. Sinon, compose le menu Mobile Money de ton réseau (« paiements en attente ») ou réessaie.</p><button type="button" class="btn" id="rtry2">Réessayer</button>'; const r=document.getElementById('rtry2'); if(r) r.onclick=()=>{ clearInterval(poll); poll=null; showForm(true); }; }
+  },1000);
+}
 let poll=null;
 async function checkStatus(id,t0){
   try{
     const r=await fetch(SCRIPT_URL+'?action=status&id='+encodeURIComponent(id)); const d=await r.json();
-    if(d.status==='SUCCESS'){ clearInterval(poll); waitMsg('<div class="ok">✅</div><h4>Paiement reçu, merci !</h4><p>Ta formation vient d\'être envoyée à <b>'+f.email.value.replace(/</g,'')+'</b>.<br>Regarde aussi dans tes spams ou l\'onglet Promotions.</p>'); return; }
+    if(d.status==='SUCCESS'){ clearInterval(poll); clearInterval(cdT); waitMsg('<div class="ok">✅</div><h4>Paiement reçu, merci !</h4><p>Ta formation vient d\'être envoyée à <b>'+f.email.value.replace(/</g,'')+'</b>.<br>Regarde aussi dans tes spams ou l\'onglet Promotions.</p>'); return; }
     if(d.status==='FAILED'||d.status==='CANCELLED'){ clearInterval(poll); fail('Le paiement n\'a pas été validé (annulé, solde insuffisant ou code incorrect).'); return; }
   }catch(x){}
   if(Date.now()-t0>4*60*1000){ clearInterval(poll); fail('Nous n\'avons pas encore reçu la confirmation. Si tu as bien validé, la formation arrivera par email dans quelques minutes. Sinon, réessaie.'); }
 }
-function fail(msg){ waitMsg('<h4>Paiement non confirmé</h4><p>'+msg+'</p><button type="button" class="btn" id="rtry">Réessayer</button><br><button type="button" class="linkbtn" id="alt">Payer autrement (page SasPay)</button>'); document.getElementById('rtry').onclick=()=>{showForm(true);}; document.getElementById('alt').onclick=()=>startCheckout(); }
+function fail(msg){ clearInterval(cdT); waitMsg('<h4>Paiement non confirmé</h4><p>'+msg+'</p><button type="button" class="btn" id="rtry">Réessayer</button><br><button type="button" class="linkbtn" id="alt">Payer autrement (page SasPay)</button>'); document.getElementById('rtry').onclick=()=>{showForm(true);}; document.getElementById('alt').onclick=()=>startCheckout(); }
 async function startCheckout(){
   const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:sel.value})});
   const d=await r.json(); if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return true; } throw new Error(d.error||'Erreur, réessaie.');
@@ -399,12 +414,12 @@ f.addEventListener('submit',async e=>{
     if(!direct()){ await startCheckout(); return; }
     const net=curNet(); if(!net){ await startCheckout(); return; }
     const ph=f.phone.value.replace(/</g,''), pr=document.querySelector('.js-price').textContent;
-    showForm(false); waitMsg('<div class="spin"></div><h4>Patiente quelques secondes…</h4><p>On envoie la demande de paiement de <b>'+pr+'</b> à ton numéro <b>'+ph+'</b>.</p><p><b>📱 Garde ton téléphone en main et vérifie-le :</b> un message va s\'afficher pour valider le paiement avec ton code secret Mobile Money.</p><p class="hint">Ne ferme pas cette page.</p>');
+    showForm(false); startTimer(pr,ph);
     const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({product:PRODUCT,name:f.name.value,email:f.email.value,phone:f.phone.value,country:sel.value,network:net,otp:otpBox.hidden?'':otpIn.value})});
     const d=await r.json();
     if(d.ok&&d.payment_id){
       if(d.checkout_url){ location.href=d.checkout_url; return; }
-      waitMsg('<div class="spin"></div><h4>📱 Vérifie ton téléphone et valide le paiement</h4><p>La demande de <b>'+pr+'</b> a été envoyée au <b>'+ph+'</b>. Tape ton code secret Mobile Money pour confirmer.</p><p>Patiente ici : dès que c\'est validé, la formation part dans ton email.</p><p class="hint">Rien reçu après 1 minute ? Compose le menu Mobile Money de ton réseau puis « Paiements en attente / Approbations ».</p>');
+      const st=document.getElementById('wSt'); if(st) st.innerHTML='✔ Demande envoyée au <b>'+ph+'</b>. Regarde ton téléphone.';
       const t0=Date.now(); poll=setInterval(()=>checkStatus(d.payment_id,t0),4000);
     } else if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return; }
     else { showForm(true); err.textContent=d.error||'Erreur, réessaie.'; if(/otp|code/i.test(d.error||'')&&/^orange_/.test(net)){ otpForce=true; syncOtp(); err.textContent='Ce réseau demande un code de paiement : génère-le sur ton téléphone puis entre-le ci-dessus.'; } }
