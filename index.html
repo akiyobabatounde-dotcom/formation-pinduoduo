@@ -173,6 +173,14 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 .prix-box{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px}
 @media (max-width:880px){.prob{grid-template-columns:1fr}}
 </style>
+<!-- Meta Pixel -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1962082028532991');fbq('track','PageView');
+fbq('track','ViewContent',{content_name:'Formation Pinduoduo',content_ids:['pinduoduo'],content_type:'product',value:5000,currency:'XOF'});
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1962082028532991&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel -->
 </head>
 <body>
 <div class="thanks" id="thanks">✅ Merci pour ton paiement ! Ta formation arrive par email dans quelques minutes (pense à vérifier les spams). Un souci ? WhatsApp +229 01 46 97 25 65</div>
@@ -361,6 +369,8 @@ footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-siz
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBlzEiyYR0tDoOzGsFUhUH913Bvuv8FJ8ODX_6TNEdRmjjsmXkamsuiAp0ETCHXBiDVQ/exec"; // script Google de livraison
 const PRODUCT = "pinduoduo";
+const PX={content_name:'Formation Pinduoduo',content_ids:['pinduoduo'],content_type:'product',value:5000,currency:'XOF'}; function px(ev){ try{ if(window.fbq) fbq('track',ev,PX); }catch(e){} }
+let pxCheckout=false, pxDone=false;
 const PRICE_PROMO = "5 000 F", PRICE_NORMAL = "10 000 F";
 // --- prix et compte à rebours ---
 // prix fixe 5 000 F (au lieu de 10 000 F), sans date de fin
@@ -377,9 +387,9 @@ sel.addEventListener('change',()=>{ userPicked=true; const v=tel.value.trim(); i
 tel.addEventListener('input',()=>{ const v=tel.value.replace(/\s/g,''); for(const [c,p] of Object.entries(CODES)) if(v.startsWith(p)){ sel.value=c; break; } });
 // --- formulaire et paiement ---
 const m=document.getElementById('buy'), f=document.getElementById('buyF'), err=document.getElementById('fErr'), b=document.getElementById('fB');
-document.querySelectorAll('[data-buy]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); m.classList.add('on'); setTimeout(()=>document.getElementById('fN').focus(),50); }));
+document.querySelectorAll('[data-buy]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); m.classList.add('on'); if(!pxCheckout){pxCheckout=true;px('InitiateCheckout');} setTimeout(()=>document.getElementById('fN').focus(),50); }));
 // lien direct vers le paiement (…/formation-pinduoduo/#payer) : ouvre le formulaire tout de suite
-if(location.hash==='#payer'){ m.classList.add('on'); setTimeout(()=>document.getElementById('fN').focus(),300); }
+if(location.hash==='#payer'){ m.classList.add('on'); pxCheckout=true; px('InitiateCheckout'); setTimeout(()=>document.getElementById('fN').focus(),300); }
 m.addEventListener('click',e=>{ if(e.target===m||e.target.hasAttribute('data-close')) m.classList.remove('on'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') m.classList.remove('on'); });
 // --- réseau Mobile Money : paiement direct dans le pays détecté ---
@@ -409,7 +419,7 @@ let poll=null;
 async function checkStatus(id,t0){
   try{
     const r=await fetch(SCRIPT_URL+'?action=status&id='+encodeURIComponent(id)); const d=await r.json();
-    if(d.status==='SUCCESS'){ clearInterval(poll); clearInterval(cdT); waitMsg('<div class="ok">✅</div><h4>Paiement reçu, merci !</h4><p>Ta formation vient d\'être envoyée à <b>'+f.email.value.replace(/</g,'')+'</b>.<br>Regarde aussi dans tes spams ou l\'onglet Promotions.</p>'); return; }
+    if(d.status==='SUCCESS'){ clearInterval(poll); clearInterval(cdT); if(!pxDone){pxDone=true;px('Purchase');} waitMsg('<div class="ok">✅</div><h4>Paiement reçu, merci !</h4><p>Ta formation vient d\'être envoyée à <b>'+f.email.value.replace(/</g,'')+'</b>.<br>Regarde aussi dans tes spams ou l\'onglet Promotions.</p>'); return; }
     if(d.status==='FAILED'||d.status==='CANCELLED'){ clearInterval(poll); fail('Le paiement n\'a pas été validé (annulé, solde insuffisant ou code incorrect).'); return; }
   }catch(x){}
   if(Date.now()-t0>4*60*1000){ clearInterval(poll); fail('Nous n\'avons pas encore reçu la confirmation. Si tu as bien validé, la formation arrivera par email dans quelques minutes. Sinon, réessaie.'); }
@@ -420,7 +430,7 @@ async function startCheckout(){
   const d=await r.json(); if(d.ok&&d.checkout_url){ location.href=d.checkout_url; return true; } throw new Error(d.error||'Erreur, réessaie.');
 }
 f.addEventListener('submit',async e=>{
-  e.preventDefault(); clearInterval(poll); poll=null; err.textContent=''; b.disabled=true; b.textContent='Préparation du paiement…';
+  e.preventDefault(); px('AddPaymentInfo'); clearInterval(poll); poll=null; err.textContent=''; b.disabled=true; b.textContent='Préparation du paiement…';
   try{
     if(!direct()){ await startCheckout(); return; }
     const net=curNet(); if(!net){ await startCheckout(); return; }
@@ -437,7 +447,7 @@ f.addEventListener('submit',async e=>{
   }catch(x){ if(!wBox.hidden&&!poll) showForm(true); err.textContent=x.message&&x.message!=='Failed to fetch'?x.message:'Connexion impossible. Réessaie ou écris-nous sur WhatsApp.'; }
   b.disabled=false; syncOps();
 });
-if(new URLSearchParams(location.search).get('paye')){ document.getElementById('thanks').classList.add('on'); fetch(SCRIPT_URL+'?action=check').catch(()=>{}); setTimeout(()=>fetch(SCRIPT_URL+'?action=check').catch(()=>{}),45000); }
+if(new URLSearchParams(location.search).get('paye')){ document.getElementById('thanks').classList.add('on'); try{ if(!sessionStorage.getItem('pxp')){ sessionStorage.setItem('pxp','1'); px('Purchase'); } }catch(e){ px('Purchase'); } fetch(SCRIPT_URL+'?action=check').catch(()=>{}); setTimeout(()=>fetch(SCRIPT_URL+'?action=check').catch(()=>{}),45000); }
 </script>
 </body>
 </html>
